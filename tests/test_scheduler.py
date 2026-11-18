@@ -1,5 +1,6 @@
 """Test the schedule followed by the Calendar Climate integration."""
 
+import asyncio
 from datetime import date, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
@@ -462,6 +463,47 @@ async def test_refused_command_is_not_sent_again(
     del climates.errors[STAGE]
     await move(hass, freezer, entry, at(8, 15))
     assert climates.pop_calls() == [(HALL, "heat"), (HALL, 21)]
+
+
+async def test_temperature_waits_for_the_new_mode(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    calendar: MockCalendar,
+    climates: FakeClimates,
+) -> None:
+    """The temperature is sent once the new mode is reported, or after 30 seconds."""
+    calendar.events = [meeting()]
+    entry = await setup(hass, **{CONF_END_HVAC_MODE: "auto"})
+    await move(hass, freezer, entry, at(8))
+    climates.pop_calls()
+
+    climates.setpoints[HALL, "auto"] = 20
+    climates.report_delays = {HALL: 5, STAGE: None}
+    freezer.move_to(at(12))
+    refresh = hass.async_create_background_task(
+        entry.runtime_data.async_refresh(), "refresh"
+    )
+
+    async def elapse(seconds: float, calls: int) -> None:
+        freezer.tick(seconds)
+        async_fire_time_changed(hass)
+        for _ in range(100):
+            if len(climates.calls) >= calls:
+                return
+            await asyncio.sleep(0)
+
+    await elapse(0, calls=2)
+    assert climates.pop_calls() == [(HALL, "auto"), (STAGE, "auto")]
+
+    await elapse(5, calls=1)
+    assert climates.pop_calls() == [(HALL, 17)]
+    state = hass.states.get(HALL)
+    assert state.state == "auto"
+    assert state.attributes["temperature"] == 17
+
+    await elapse(25, calls=1)
+    await refresh
+    assert climates.pop_calls() == [(STAGE, 17)]
 
 
 async def test_restart_during_preheat(

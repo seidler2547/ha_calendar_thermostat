@@ -57,6 +57,7 @@ from .const import (
     CONF_PREHEAT_GRADIENT,
     DOMAIN,
     END_PREVIOUS,
+    MODE_REPORT_TIMEOUT,
     PREHEAT_MODES,
     REFRESH_INTERVAL,
     SETPOINT_MODES,
@@ -388,6 +389,7 @@ class CalendarClimateScheduler:
                 blocking=True,
             )
             if action.temperature is not None and action.hvac_mode in SETPOINT_MODES:
+                await self._async_wait_for_mode(entity_id, action.hvac_mode)
                 await self.hass.services.async_call(
                     CLIMATE_DOMAIN,
                     SERVICE_SET_TEMPERATURE,
@@ -405,6 +407,37 @@ class CalendarClimateScheduler:
             )
             return False
         return True
+
+    async def _async_wait_for_mode(self, entity_id: str, hvac_mode: str) -> None:
+        """Wait until an entity reports a mode.
+
+        Many integrations apply a temperature to the mode the device reports, and
+        many devices load a stored setpoint when they switch modes.
+        """
+        if self.hass.states.is_state(entity_id, hvac_mode):
+            return
+
+        reported = self.hass.loop.create_future()
+
+        @callback
+        def mode_changed(event: Event[EventStateChangedData]) -> None:
+            state = event.data["new_state"]
+            if state and state.state == hvac_mode and not reported.done():
+                reported.set_result(None)
+
+        unsubscribe = async_track_state_change_event(self.hass, entity_id, mode_changed)
+        try:
+            async with asyncio.timeout(MODE_REPORT_TIMEOUT.total_seconds()):
+                await reported
+        except TimeoutError:
+            _LOGGER.debug(
+                "%s: %s did not report %s in time",
+                self.entry.title,
+                entity_id,
+                hvac_mode,
+            )
+        finally:
+            unsubscribe()
 
     def _schedule_wakeup(self, now: datetime) -> None:
         """Read the calendar again at the next expected transition."""

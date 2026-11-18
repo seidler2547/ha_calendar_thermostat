@@ -37,6 +37,7 @@ The gradient is a fixed value: choose a pessimistic one, measured on a cold day.
 ## Behaviour
 
 - **Transitions only**: the settings are sent when the preheat starts and when the event ends. A manual change in between is kept until the next transition.
+- **Mode, then temperature**: the temperature is sent once the entity reports the new mode, at most 30 seconds later. Many devices load a stored setpoint when they switch modes.
 - **Calendar**: it is read every 15 minutes, at each change of the calendar entity and at each planned transition. Overlapping and contiguous events are one event; an all-day event runs from midnight to midnight.
 - **Removed event**: the heating goes on until the event is still missing 15 minutes later. An event moved onto its previous time span is followed without interruption.
 - **Unavailable calendar**: the known events are kept and run until their known end.

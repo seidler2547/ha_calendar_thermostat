@@ -81,6 +81,11 @@ class FakeClimates:
         self.hass = hass
         self.calls: list[tuple[str, Any]] = []
         self.errors: dict[str, Exception] = {}
+        # Like Z-Wave thermostats, a device keeps one setpoint per mode and a
+        # temperature applies to the mode it reports. It reports a new mode at once,
+        # after some seconds or, with None, never.
+        self.setpoints: dict[tuple[str, str], float] = {}
+        self.report_delays: dict[str, float | None] = {}
         hass.services.async_register("climate", "set_hvac_mode", self._set_hvac_mode)
         hass.services.async_register(
             "climate", "set_temperature", self._set_temperature
@@ -111,16 +116,33 @@ class FakeClimates:
         return entity_id
 
     async def _set_hvac_mode(self, call: ServiceCall) -> None:
-        entity_id = self._record(call, call.data["hvac_mode"])
+        mode = call.data["hvac_mode"]
+        entity_id = self._record(call, mode)
+        match self.report_delays.get(entity_id, 0):
+            case 0:
+                self._report_mode(entity_id, mode)
+            case None:
+                pass
+            case delay:
+                self.hass.loop.call_later(delay, self._report_mode, entity_id, mode)
+
+    def _report_mode(self, entity_id: str, mode: str) -> None:
+        attributes = self.hass.states.get(entity_id).attributes
         self.hass.states.async_set(
             entity_id,
-            call.data["hvac_mode"],
-            self.hass.states.get(entity_id).attributes,
+            mode,
+            {
+                **attributes,
+                "temperature": self.setpoints.get(
+                    (entity_id, mode), attributes["temperature"]
+                ),
+            },
         )
 
     async def _set_temperature(self, call: ServiceCall) -> None:
         entity_id = self._record(call, call.data["temperature"])
         state = self.hass.states.get(entity_id)
+        self.setpoints[entity_id, state.state] = call.data["temperature"]
         self.hass.states.async_set(
             entity_id,
             state.state,

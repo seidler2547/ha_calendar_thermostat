@@ -21,5 +21,8 @@ END_PREVIOUS = "previous"
 # still missing one read later.
 REFRESH_INTERVAL = timedelta(minutes=15)
 
+# The temperature is sent once the entity reports its new mode, or after this
+MODE_REPORT_TIMEOUT = timedelta(seconds=30)
+
 PREHEAT_MODES = frozenset({HVACMode.HEAT, HVACMode.HEAT_COOL, HVACMode.AUTO})
 SETPOINT_MODES = PREHEAT_MODES | {HVACMode.COOL}
