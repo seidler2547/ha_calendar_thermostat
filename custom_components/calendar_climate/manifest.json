@@ -1,6 +1,7 @@
 {
   "domain": "calendar_climate",
   "name": "Calendar Climate",
+  "after_dependencies": ["timer"],
   "codeowners": ["@seidler2547"],
   "config_flow": true,
   "dependencies": ["calendar", "climate"],

@@ -4,10 +4,11 @@
     "step": {
       "user": {
         "title": "Calendar climate schedule",
-        "description": "Sets a mode and a temperature on climate entities while an event of a calendar is running, and another one when it ends. With a preheat gradient, the event settings are applied early enough for the room to be warm when the event starts.",
+        "description": "Sets a mode and a temperature on climate entities while an event of a calendar is running, and another one when it ends. With a preheat gradient, the event settings are applied early enough for the room to be warm when the event starts. An optional timer applies the event settings on demand.",
         "data": {
           "name": "Name",
           "calendar_entity_id": "Calendar",
+          "timer_entity_id": "Timer",
           "climate_entity_ids": "Climate entities",
           "event_hvac_mode": "Mode during an event",
           "event_temperature": "Temperature during an event",
@@ -18,6 +19,7 @@
         },
         "data_description": {
           "calendar_entity_id": "All the events of this calendar are followed.",
+          "timer_entity_id": "Optional. While the timer runs or is paused, the event settings apply. When it finishes or is cancelled, the settings after an event follow, unless a preheat or an event is running.",
           "climate_entity_ids": "They all get the same mode and temperature. The coldest one decides when the preheat starts.",
           "end_hvac_mode": "'Previous state' restores the mode and the temperature each entity had before the event.",
           "preheat_gradient": "Temperature gained by the room per hour of heating. Example: at 3°/h, a room at 15° is heated 2 hours before an event at 21°. Set to 0 to disable the preheat.",
@@ -35,6 +37,7 @@
         "title": "Calendar climate schedule",
         "data": {
           "calendar_entity_id": "Calendar",
+          "timer_entity_id": "Timer",
           "climate_entity_ids": "Climate entities",
           "event_hvac_mode": "Mode during an event",
           "event_temperature": "Temperature during an event",
@@ -45,6 +48,7 @@
         },
         "data_description": {
           "calendar_entity_id": "All the events of this calendar are followed.",
+          "timer_entity_id": "Optional. While the timer runs or is paused, the event settings apply. When it finishes or is cancelled, the settings after an event follow, unless a preheat or an event is running.",
           "climate_entity_ids": "They all get the same mode and temperature. The coldest one decides when the preheat starts.",
           "end_hvac_mode": "'Previous state' restores the mode and the temperature each entity had before the event.",
           "preheat_gradient": "Temperature gained by the room per hour of heating. Example: at 3°/h, a room at 15° is heated 2 hours before an event at 21°. Set to 0 to disable the preheat.",
@@ -87,7 +91,8 @@
         "state": {
           "idle": "Idle",
           "preheat": "Preheating",
-          "event": "Event"
+          "event": "Event",
+          "timer": "Timer"
         },
         "state_attributes": {
           "calendar_available": {

@@ -55,11 +55,13 @@ from .const import (
     CONF_EVENT_TEMPERATURE,
     CONF_MAX_PREHEAT,
     CONF_PREHEAT_GRADIENT,
+    CONF_TIMER_ENTITY,
     DOMAIN,
     END_PREVIOUS,
     MODE_REPORT_TIMEOUT,
     PREHEAT_MODES,
     REFRESH_INTERVAL,
+    RUNNING_TIMER_STATES,
     SETPOINT_MODES,
 )
 
@@ -76,6 +78,7 @@ class ScheduleState(StrEnum):
     IDLE = "idle"
     PREHEAT = "preheat"
     EVENT = "event"
+    TIMER = "timer"
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,9 +130,9 @@ def _get_store(
 class CalendarClimateScheduler:
     """Apply a mode and a temperature to climate entities around calendar events.
 
-    The event action is sent when the preheat or the event starts and the end
-    action when the event ends. Nothing is sent in between, so a manual change
-    is kept until the next transition.
+    The event action is sent when a preheat, an event or the timer starts, and
+    the end action once none of them runs any more. Nothing is sent in between,
+    so a manual change is kept until the next transition.
     """
 
     def __init__(self, hass: HomeAssistant, entry: CalendarClimateConfigEntry) -> None:
@@ -140,6 +143,7 @@ class CalendarClimateScheduler:
 
         options = entry.options
         self.calendar_entity_id: str = options[CONF_CALENDAR_ENTITY]
+        self.timer_entity_id: str | None = options.get(CONF_TIMER_ENTITY)
         self.climate_entity_ids: list[str] = options[CONF_CLIMATE_ENTITIES]
         self._event_action = Action(
             options[CONF_EVENT_HVAC_MODE], options.get(CONF_EVENT_TEMPERATURE)
@@ -157,6 +161,7 @@ class CalendarClimateScheduler:
         # The block being preheated or running. It is kept once set, whatever
         # the temperature does.
         self.target: Block | None = None
+        self.timer_running = False
         self.missing_since: datetime | None = None
         self.upcoming: Block | None = None
         self.preheat_start: datetime | None = None
@@ -180,10 +185,15 @@ class CalendarClimateScheduler:
     def state(self) -> ScheduleState:
         """Return what the schedule is doing."""
         if self.target is None:
-            return ScheduleState.IDLE
+            return ScheduleState.TIMER if self.timer_running else ScheduleState.IDLE
         if dt_util.now() < self.target.start:
             return ScheduleState.PREHEAT
         return ScheduleState.EVENT
+
+    @property
+    def active(self) -> bool:
+        """Return True while the event action applies."""
+        return self.target is not None or self.timer_running
 
     async def async_start(self) -> None:
         """Restore the running schedule and start following the calendar."""
@@ -201,6 +211,12 @@ class CalendarClimateScheduler:
                 self.hass, self.climate_entity_ids, self._async_climate_changed
             )
         )
+        if self.timer_entity_id:
+            entry.async_on_unload(
+                async_track_state_change_event(
+                    self.hass, self.timer_entity_id, self.async_refresh
+                )
+            )
         entry.async_on_unload(
             async_track_time_interval(self.hass, self.async_refresh, REFRESH_INTERVAL)
         )
@@ -276,7 +292,9 @@ class CalendarClimateScheduler:
 
             now = dt_util.now()
             blocks = [block for block in self._blocks if block.end > now]
-            previous_target = target = self.target
+            was_active, was_state = self.active, self.state
+            self.timer_running = self._read_timer()
+            target = self.target
 
             if target:
                 if match := next((b for b in blocks if b.overlaps(target)), None):
@@ -307,18 +325,17 @@ class CalendarClimateScheduler:
 
             self.target = target
             self.estimated_ready_time = (
-                now + heating_duration if target and heating_duration else None
+                now + heating_duration if self.active and heating_duration else None
             )
             self._schedule_wakeup(now)
 
-            if bool(target) != bool(previous_target):
-                _LOGGER.info(
-                    "%s: %s",
-                    self.entry.title,
-                    f"{self.state} started for the event from {target.start} to {target.end}"
-                    if target
-                    else "event ended",
+            if self.active != was_active:
+                change = (
+                    f"{self.state} started" if self.active else f"{was_state} ended"
                 )
+                if target:
+                    change += f" for the event from {target.start} to {target.end}"
+                _LOGGER.info("%s: %s", self.entry.title, change)
                 self._pending = set(self.climate_entity_ids)
                 retry_pending = True
 
@@ -332,6 +349,15 @@ class CalendarClimateScheduler:
 
             await self._async_save()
             async_dispatcher_send(self.hass, self.signal)
+
+    def _read_timer(self) -> bool:
+        """Return True if the timer runs. An unavailable timer keeps its last state."""
+        if self.timer_entity_id is None:
+            return False
+        timer = self.hass.states.get(self.timer_entity_id)
+        if not _is_available(timer):
+            return self.timer_running
+        return timer.state in RUNNING_TIMER_STATES
 
     def _heating_duration(self) -> timedelta:
         """Return the time needed by the coldest room to reach the event temperature."""
@@ -363,7 +389,7 @@ class CalendarClimateScheduler:
             return
 
         action: Action | None
-        if self.target:
+        if self.active:
             if self._end_action is None:
                 # A snapshot which has not been restored yet is the one to keep
                 self._previous.setdefault(
@@ -376,7 +402,7 @@ class CalendarClimateScheduler:
 
         if action is None or await self._async_send(entity_id, action):
             self._pending.discard(entity_id)
-            if not self.target:
+            if not self.active:
                 self._previous.pop(entity_id, None)
 
     async def _async_send(self, entity_id: str, action: Action) -> bool:
@@ -469,6 +495,7 @@ class CalendarClimateScheduler:
         data = {
             "target": asdict(self.target) if self.target else None,
             "missing_since": self.missing_since,
+            "timer_running": self.timer_running,
             "previous": {
                 entity_id: asdict(action)
                 for entity_id, action in self._previous.items()
@@ -484,6 +511,7 @@ class CalendarClimateScheduler:
         try:
             target = data["target"]
             missing_since = data["missing_since"]
+            timer_running = data.get("timer_running", False)
             previous = {
                 entity_id: Action(**action)
                 for entity_id, action in data["previous"].items()
@@ -503,4 +531,5 @@ class CalendarClimateScheduler:
             return
 
         self.target, self.missing_since = block, missing_since
+        self.timer_running = timer_running
         self._previous, self._pending = previous, pending

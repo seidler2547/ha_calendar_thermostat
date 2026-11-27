@@ -1,5 +1,6 @@
 """Fixtures for the Calendar Climate tests."""
 
+from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -24,6 +25,7 @@ from custom_components.calendar_climate.const import (
 )
 
 CALENDAR = "calendar.room"
+TIMER = "timer.boost"
 HALL = "climate.hall"
 STAGE = "climate.stage"
 SENSOR = "sensor.hall"
@@ -175,6 +177,25 @@ async def climates(hass: HomeAssistant) -> FakeClimates:
     fake_climates.set(HALL)
     fake_climates.set(STAGE, current=18)
     return fake_climates
+
+
+type TimerService = Callable[[str], Awaitable[None]]
+
+
+@pytest.fixture
+async def timer(hass: HomeAssistant) -> TimerService:
+    """Return a function calling a service of a one-hour timer."""
+    assert await async_setup_component(
+        hass, "timer", {"timer": {"boost": {"duration": "01:00:00"}}}
+    )
+
+    async def call(service: str) -> None:
+        await hass.services.async_call(
+            "timer", service, {"entity_id": TIMER}, blocking=True
+        )
+        await hass.async_block_till_done()
+
+    return call
 
 
 def options(**changes: Any) -> dict[str, Any]:

@@ -4,10 +4,11 @@
     "step": {
       "user": {
         "title": "Kalender-Klimasteuerung",
-        "description": "Setzt Modus und Temperatur von Klima-Entitäten, während ein Termin eines Kalenders läuft, und andere Werte nach dessen Ende. Mit einem Vorheizgradienten werden die Termin-Einstellungen so früh gesetzt, dass der Raum zu Terminbeginn warm ist.",
+        "description": "Setzt Modus und Temperatur von Klima-Entitäten, während ein Termin eines Kalenders läuft, und andere Werte nach dessen Ende. Mit einem Vorheizgradienten werden die Termin-Einstellungen so früh gesetzt, dass der Raum zu Terminbeginn warm ist. Ein optionaler Timer setzt die Termin-Einstellungen bei Bedarf.",
         "data": {
           "name": "Name",
           "calendar_entity_id": "Kalender",
+          "timer_entity_id": "Timer",
           "climate_entity_ids": "Klima-Entitäten",
           "event_hvac_mode": "Modus während eines Termins",
           "event_temperature": "Temperatur während eines Termins",
@@ -18,6 +19,7 @@
         },
         "data_description": {
           "calendar_entity_id": "Alle Termine dieses Kalenders werden berücksichtigt.",
+          "timer_entity_id": "Optional. Solange der Timer läuft oder pausiert ist, gelten die Termin-Einstellungen. Nach Ablauf oder Abbruch folgen die Einstellungen nach einem Termin, außer während eines Vorheizens oder Termins.",
           "climate_entity_ids": "Alle erhalten denselben Modus und dieselbe Temperatur. Die kälteste bestimmt, wann das Vorheizen beginnt.",
           "end_hvac_mode": "„Vorheriger Zustand“ stellt Modus und Temperatur wieder her, die jede Entität vor dem Termin hatte.",
           "preheat_gradient": "Temperaturanstieg des Raums pro Heizstunde. Beispiel: Bei 3°/h wird ein Raum mit 15° zwei Stunden vor einem Termin mit 21° beheizt. 0 deaktiviert das Vorheizen.",
@@ -35,6 +37,7 @@
         "title": "Kalender-Klimasteuerung",
         "data": {
           "calendar_entity_id": "Kalender",
+          "timer_entity_id": "Timer",
           "climate_entity_ids": "Klima-Entitäten",
           "event_hvac_mode": "Modus während eines Termins",
           "event_temperature": "Temperatur während eines Termins",
@@ -45,6 +48,7 @@
         },
         "data_description": {
           "calendar_entity_id": "Alle Termine dieses Kalenders werden berücksichtigt.",
+          "timer_entity_id": "Optional. Solange der Timer läuft oder pausiert ist, gelten die Termin-Einstellungen. Nach Ablauf oder Abbruch folgen die Einstellungen nach einem Termin, außer während eines Vorheizens oder Termins.",
           "climate_entity_ids": "Alle erhalten denselben Modus und dieselbe Temperatur. Die kälteste bestimmt, wann das Vorheizen beginnt.",
           "end_hvac_mode": "„Vorheriger Zustand“ stellt Modus und Temperatur wieder her, die jede Entität vor dem Termin hatte.",
           "preheat_gradient": "Temperaturanstieg des Raums pro Heizstunde. Beispiel: Bei 3°/h wird ein Raum mit 15° zwei Stunden vor einem Termin mit 21° beheizt. 0 deaktiviert das Vorheizen.",
@@ -87,7 +91,8 @@
         "state": {
           "idle": "Inaktiv",
           "preheat": "Vorheizen",
-          "event": "Termin"
+          "event": "Termin",
+          "timer": "Timer"
         },
         "state_attributes": {
           "calendar_available": {

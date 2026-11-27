@@ -3,10 +3,12 @@
 from datetime import timedelta
 
 from homeassistant.components.climate import HVACMode
+from homeassistant.components.timer.const import STATUS_ACTIVE, STATUS_PAUSED
 
 DOMAIN = "calendar_climate"
 
 CONF_CALENDAR_ENTITY = "calendar_entity_id"
+CONF_TIMER_ENTITY = "timer_entity_id"
 CONF_CLIMATE_ENTITIES = "climate_entity_ids"
 CONF_EVENT_HVAC_MODE = "event_hvac_mode"
 CONF_EVENT_TEMPERATURE = "event_temperature"
@@ -26,3 +28,6 @@ MODE_REPORT_TIMEOUT = timedelta(seconds=30)
 
 PREHEAT_MODES = frozenset({HVACMode.HEAT, HVACMode.HEAT_COOL, HVACMode.AUTO})
 SETPOINT_MODES = PREHEAT_MODES | {HVACMode.COOL}
+
+# A paused timer has not ended
+RUNNING_TIMER_STATES = frozenset({STATUS_ACTIVE, STATUS_PAUSED})

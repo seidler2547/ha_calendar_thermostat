@@ -20,7 +20,7 @@ async def async_setup_entry(
 
 
 class ScheduleSensor(SensorEntity):
-    """The state of the schedule: idle, preheat or event."""
+    """The state of the schedule: idle, preheat, event or timer."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [state.value for state in ScheduleState]

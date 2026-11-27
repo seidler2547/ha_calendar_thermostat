@@ -5,6 +5,7 @@ from typing import Any, cast, override
 
 from homeassistant.components.calendar import DOMAIN as CALENDAR_DOMAIN
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN, HVACMode
+from homeassistant.components.timer import DOMAIN as TIMER_DOMAIN
 from homeassistant.const import CONF_NAME, DEGREE
 from homeassistant.helpers import selector
 from homeassistant.helpers.schema_config_entry_flow import (
@@ -24,6 +25,7 @@ from .const import (
     CONF_EVENT_TEMPERATURE,
     CONF_MAX_PREHEAT,
     CONF_PREHEAT_GRADIENT,
+    CONF_TIMER_ENTITY,
     DOMAIN,
     END_PREVIOUS,
     SETPOINT_MODES,
@@ -40,6 +42,9 @@ TEMPERATURE_SELECTOR = selector.NumberSelector(
 OPTIONS_SCHEMA = {
     probatio.Required(CONF_CALENDAR_ENTITY): selector.EntitySelector(
         selector.EntitySelectorConfig(domain=CALENDAR_DOMAIN)
+    ),
+    probatio.Optional(CONF_TIMER_ENTITY): selector.EntitySelector(
+        selector.EntitySelectorConfig(domain=TIMER_DOMAIN)
     ),
     probatio.Required(CONF_CLIMATE_ENTITIES): selector.EntitySelector(
         selector.EntitySelectorConfig(domain=CLIMATE_DOMAIN, multiple=True)
